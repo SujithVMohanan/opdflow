@@ -1,0 +1,42 @@
+services:
+  api:                                  # Service name — becomes container "opdflow-api"
+    build:
+      context: .                        # Send project root as Docker build context
+      dockerfile: Dockerfile            # Use the multi-stage Dockerfile in project root
+    image: opdflow-api:latest           # Tag the built image explicitly
+    container_name: opdflow-api         # Fixed container name (instead of auto-generated)
+    restart: unless-stopped             # Auto-restart on crash/reboot unless manually stopped
+    ports:
+      - "8000:8000"                     # HOST:CONTAINER — exposes API on http://localhost:8000
+    env_file:
+      - .env                            # Load all vars (JWT_SECRET_KEY, MONGODB_DB, etc.)
+    environment:
+      MONGODB_URL: mongodb://mongo:27017  # Override .env value — must use service name "mongo",
+                                           # not "localhost", to reach the DB container
+    depends_on:
+      mongo:
+        condition: service_healthy      # Wait for Mongo's healthcheck to pass, not just "started"
+    networks:
+      - opdflow_net                     # Join custom network to resolve "mongo" by hostname
+
+  mongo:                                # Service name — becomes container "opdflow-mongo"
+    image: mongo:7.0                    # Official Mongo image, version pinned (not "latest")
+    container_name: opdflow-mongo       # Fixed container name
+    restart: unless-stopped             # Auto-restart on crash/reboot
+    volumes:
+      - mongo_data:/data/db             # Persist DB files outside the container's lifecycle
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]  # Command to verify Mongo is ready
+      interval: 10s                     # Run the check every 10s
+      timeout: 5s                       # Fail the check if it takes longer than 5s
+      retries: 5                        # Mark "unhealthy" after 5 consecutive failures
+      start_period: 10s                 # Grace period on startup before failures count
+    networks:
+      - opdflow_net                     # Same network so "api" can reach it
+
+networks:
+  opdflow_net:                          # Custom network name (instead of Compose's default)
+    driver: bridge                      # Standard isolated virtual network for single-host setups
+
+volumes:
+  mongo_data:                           # Docker-managed named volume for MongoDB data persistence

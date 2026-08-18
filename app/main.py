@@ -9,11 +9,16 @@ from app.core.database import (
     disconnect,
     ping,
 )
+from fastapi.exceptions import RequestValidationError
+from app.services.user_services import UserService
+from app.api.routes.auth import router as auth_router
+from app.api.routes.users import router as users_router
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await connect()
+    await UserService.ensure_indexes()
     yield
     await disconnect()
 
@@ -48,6 +53,14 @@ async def auth_error_handler(
     exc: AuthError,
 ) -> JSONResponse:
     return api_response.unauthorized(message=exc.message)
+
+
+
+
+app.include_router(auth_router)
+app.include_router(users_router)
+
+
 
 
 
@@ -89,6 +102,35 @@ async def ready():
             message="MongoDB unavailable",
             errors={"detail": str(exc)},
         )
+
+
+
+
+
+
+def _format_validation_errors(exc: RequestValidationError) -> dict:
+    errors: dict[str, list[str]] = {}
+    for err in exc.errors():
+        field = err["loc"][-1] if err["loc"] else "body"
+        errors.setdefault(str(field), []).append(err["msg"])
+    return errors
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(
+    request: Request,
+    exc: RequestValidationError,
+) -> JSONResponse:
+    return api_response.bad_request(
+        message="Validation failed",
+        errors=_format_validation_errors(exc),
+    )
+
+
+
+
+
+
 
 
 if __name__ == "__main__":

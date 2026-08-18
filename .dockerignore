@@ -1,0 +1,31 @@
+# --- Python environments & caches ---
+venv                        # Local virtualenv — packages get reinstalled fresh in the image via requirements.txt
+__pycache__                 # Compiled bytecode caches — regenerated automatically, no need to ship
+**/__pycache__
+*.pyc
+*.pyo
+
+# --- Version control ---
+.git                        # Full git history — large and irrelevant to the running app
+.gitignore
+
+# --- Secrets / environment ---
+.env                        # Never bake secrets (JWT_SECRET_KEY, MONGODB_URL) into an image layer
+.env.*
+!.env.example                # Keep the safe template out of the ignore, in case you reference it
+
+# --- Docker-related files themselves ---
+Dockerfile                  # Not needed inside the image being built from it
+docker-compose.yml
+docker-compose.override.yml
+.dockerignore
+
+# --- Editor / OS noise ---
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+
+# --- Tests / docs (optional — exclude if you don't run tests inside the container) ---
+tests
+*.md
